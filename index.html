@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="zh">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>完整抽卡系统 Demo</title>
+  <style>
+    :root {
+      --bg: #0f1226;
+      --card-bg: #0b1020;
+      --glass: rgba(255, 255, 255, 0.06);
+      --accent: #ffd700;
+      --sr: #ff8c00;
+      --r: #4a90e2;
+      --n: #bdbdbd;
+      --ur: #ff2d95;
+    }
+
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+      font-family: "Microsoft YaHei", Arial, sans-serif;
+      background: linear-gradient(180deg, #071024 0%, #0b1530 100%);
+      color: #e9eef8
+    }
+
+    .app {
+      max-width: 1100px;
+      margin: 20px auto;
+      padding: 18px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent);
+      box-shadow: 0 8px 30px rgba(2, 6, 23, 0.6)
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 20px
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      align-items: center
+    }
+
+    button {
+      background: var(--glass);
+      color: inherit;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      padding: 10px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600
+    }
+
+    button.primary {
+      background: linear-gradient(90deg, var(--accent), #ff9a00);
+      color: #051022;
+      border: none
+    }
+
+    .panel {
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      gap: 16px;
+      margin-top: 16px
+    }
+
+    .left {
+      padding: 14px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.02);
+      min-height: 480px
+    }
+
+    .right {
+      padding: 14px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.02);
+      min-height: 480px
+    }
+
+    .draw-area {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center
+    }
+
+    .draw-opts {
+      display: flex;
+      gap: 8px
+    }
+
+    .log {
+      margin-top: 12px;
+      height: 260px;
+      overflow: auto;
+      padding: 10px;
+      background: rgba(0, 0, 0, 0.25);
+      border-radius: 8px
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-top: 12px
+    }
+
+    .card-slot {
+      height: 120px;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #081026, #0b1326);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.04)
+    }
+
+    .card-name {
+      position: absolute;
+      bottom: 6px;
+      left: 8px;
+      font-size: 12px;
+      background: rgba(0, 0, 0, 0.35);
+      padding: 3px 6px;
+      border-radius: 6px
+    }
+
+    .tier-N {
+      border: 1px solid rgba(255, 255, 255, 0.04)
+    }
+
+    .tier-R {
+      box-shadow: 0 4px 14px rgba(74, 144, 226, 0.08);
+      border: 1px solid rgba(74, 144, 226, 0.18)
+    }
+
+    .tier-SR {
+      box-shadow: 0 6px 18px rgba(255, 140, 0, 0.12);
+      border: 1px solid rgba(255, 140, 0, 0.22)
+    }
+
+    .tier-SSR {
+      box-shadow: 0 8px 28px rgba(255, 77, 77, 0.14);
+      border: 1px solid rgba(255, 77, 77, 0.24)
+    }
+
+    .tier-UR {
+      box-shadow: 0 10px 36px rgba(255, 45, 149, 0.18);
+      border: 1px solid rgba(255, 45, 149, 0.26)
+    }
+
+    /* big full-screen animation */
+    .full-ani {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 2000
+    }
+
+    .full-ani .back {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(255, 255, 255, 0.04), rgba(0, 0, 0, 0.6));
+      backdrop-filter: blur(6px)
+    }
+
+    .burst {
+      position: relative;
+      z-index: 2;
+      font-size: 48px;
+      color: var(--accent);
+      text-shadow: 0 6px 22px rgba(255, 215, 0, 0.4);
+      animation: pop 1.8s ease
+    }
+
+    @keyframes pop {
+      0% {
+        transform: scale(.5);
+        opacity: 0
+      }
+
+      40% {
+        transform: scale(1.05);
+        opacity: 1
+      }
+
+      100% {
+        transform: scale(1);
+        opacity: 1
+      }
+    }
+
+    /* reveal animation */
+    .reveal {
+      animation: reveal 450ms ease forwards
+    }
+
+    @keyframes reveal {
+      0% {
+        transform: translateY(24px) scale(.9);
+        opacity: 0
+      }
+
+      100% {
+        transform: none;
+        opacity: 1
+      }
+    }
+
+    .stats {
+      display: flex;
+      flex-direction: column;
+      gap: 10px
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px
+    }
+
+    .small {
+      font-size: 12px;
+      color: #aab6d6
+    }
+
+    .pool-select {
+      padding: 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.04)
+    }
+
+    .footer {
+      margin-top: 12px;
+      font-size: 12px;
+      color: #9fb0d9
+    }
+
+    @media (max-width:900px) {
+      .panel {
+        grid-template-columns: 1fr
+      }
+
+      .grid {
+        grid-template-columns: repeat(3, 1fr)
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <header>
+      <h1>完整抽卡系统 Demo（含音效、动画、保底、记录与统计）</h1>
+      <div class="controls">
+        <select id="pool" class="pool-select" onchange="switchPool(this.value)">
+          <option value="default">默认卡池</option>
+          <option value="event">活动卡池（SSRUP）</option>
+        </select>
+        <button onclick="downloadHistory()">导出抽卡记录 (CSV)</button>
+        <button onclick="clearHistory()">清空抽卡记录</button>
+      </div>
+    </header>
+
+    <div class="panel">
+      <div class="left">
+        <div class="draw-area">
+          <div class="draw-opts">
+            <button class="primary" onclick="doDraw(1)">单抽</button>
+            <button onclick="doDraw(10)">十连抽</button>
+            <button onclick="doDraw(100)">百连抽</button>
+          </div>
+          <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+            <div class="small">保底(SSR)：<span id="pityCount">0</span>/90</div>
+            <div class="small">软保底起始：70</div>
+          </div>
+        </div>
+
+        <div class="grid" id="displayGrid">
+          <!-- 结果展示位 -->
+        </div>
+
+        <div class="log" id="log"></div>
+      </div>
+
+      <aside class="right">
+        <div class="stats">
+          <div class="stat-row">
+            <div>总抽数</div>
+            <div id="stat_total">0</div>
+          </div>
+          <div class="stat-row">
+            <div>N (普通)</div>
+            <div id="stat_N">0</div>
+          </div>
+          <div class="stat-row">
+            <div>R (稀有)</div>
+            <div id="stat_R">0</div>
+          </div>
+          <div class="stat-row">
+            <div>SR (超稀有)</div>
+            <div id="stat_SR">0</div>
+          </div>
+          <div class="stat-row">
+            <div>SSR (非保底稀有)</div>
+            <div id="stat_SSR">0</div>
+          </div>
+          <div class="stat-row">
+            <div>UR (限定超稀少)</div>
+            <div id="stat_UR">0</div>
+          </div>
+          <div class="small">备注：系统会记录所有抽卡记录并保存在本地浏览器(localStorage)。</div>
+        </div>
+        <div style="margin-top:12px">
+          <div style="font-weight:700;margin-bottom:6px">卡池说明</div>
+          <div class="small">默认池：N70% R25% SR4.5% SSR0.4% UR0.1%（UR极低概率）</div>
+          <div class="small">活动池：提升指定SSR的出现概率（示例）</div>
+        </div>
+        <div class="footer">可下载记录，切换卡池，支持任意次数抽卡。卡片使用SVG占位图，可替换成真实资源。</div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- 全屏特效区域 -->
+  <div class="full-ani" id="fullAni">
+    <div class="back"></div>
+    <div class="burst" id="burstText">✨ 大吉！SSR ✨</div>
+  </div>
+
+  <script>
+    /* ------------------ 卡池与概率配置 ------------------ */
+    const pools = {
+      default: {
+        name: '默认卡池',
+        tiers: [
+          { id: 'UR', name: 'UR', prob: 0.1 },    // 0.1%
+          { id: 'SSR', name: 'SSR', prob: 0.4 },  // 0.4%
+          { id: 'SR', name: 'SR', prob: 4.5 },    // 4.5%
+          { id: 'R', name: 'R', prob: 25 },      // 25%
+          { id: 'N', name: 'N', prob: 70 }       // remainder
+        ],
+        upSSR: null // 可指定UP卡
+      },
+      event: {
+        name: '活动卡池',
+        tiers: [
+          { id: 'UR', name: 'UR', prob: 0.05 },
+          { id: 'SSR', name: 'SSR', prob: 1.0 },
+          { id: 'SR', name: 'SR', prob: 6.0 },
+          { id: 'R', name: 'R', prob: 27.95 },
+          { id: 'N', name: 'N', prob: 64.0 }
+        ],
+        upSSR: '限定SSR-烈焰骑士'
+      }
+    };
+
+    let currentPool = 'default';
+    let pity = 0; // 到SSR保底计数
+    const GUARANTEE_AT = 90; // 硬保底
+    const SOFT_PITY_START = 70; // 软保底起始
+
+    /* ------------------ 卡片样例数据（可替换成真实图片资源） ------------------ */
+    const cardTemplates = {
+      UR: [{ name: 'UR-幻影女皇' }],
+      SSR: [{ name: 'SSR-晨曦剑士' }, { name: 'SSR-深渊魔导师' }, { name: 'SSR-风暴舞者' }],
+      SR: [{ name: 'SR-火枪兵' }, { name: 'SR-机械师' }, { name: 'SR-秘术师' }],
+      R: [{ name: 'R-骑士' }, { name: 'R-弓手' }, { name: 'R-治愈者' }],
+      N: [{ name: 'N-村民' }, { name: 'N-学徒' }, { name: 'N-农夫' }]
+    };
+
+    /* ------------------ 本地持久化 (localStorage) ------------------ */
+    const STORAGE_KEY = 'gacha_demo_history_v1';
+    let history = loadHistory();
+    updateStatsUI();
+    renderHistoryLog();
+
+    function loadHistory() {
+      try {
+        let raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : { draws: [], counts: { N: 0, R: 0, SR: 0, SSR: 0, UR: 0 }, total: 0, pity: 0 };
+      } catch (e) { console.warn('loadHistory error', e); return { draws: [], counts: { N: 0, R: 0, SR: 0, SSR: 0, UR: 0 }, total: 0, pity: 0 } }
+    }
+
+    function saveHistory() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+    }
+
+    function clearHistory() {
+      if (!confirm('确认清空所有本地抽卡记录吗？此操作不可恢复。')) return;
+      history = { draws: [], counts: { N: 0, R: 0, SR: 0, SSR: 0, UR: 0 }, total: 0, pity: 0 };
+      saveHistory();
+      updateStatsUI();
+      renderHistoryLog();
+      alert('已清空');
+    }
+
+    /* ------------------ 抽卡核心逻辑（含软保底与硬保底） ------------------ */
+    function rndPickTier(poolKey) {
+      const pool = pools[poolKey].tiers;
+      // 如果触达到硬保底，直接返回SSR（保证至少SSR）
+      if (pity >= GUARANTEE_AT - 1) {
+        return 'SSR';
+      }
+      // 软保底：越接近保底，SSR概率线性提升（简单示例）
+      let extraSSR = 0;
+      if (pity >= SOFT_PITY_START) {
+        extraSSR = (pity - SOFT_PITY_START + 1) * 0.2; // 每次+0.2% 仅示例
+      }
+      let sum = 0;
+      const r = Math.random() * 100;
+      for (let t of pool) {
+        let p = t.prob;
+        if (t.id === 'SSR') p = Math.min(100, p + extraSSR);
+        sum += p;
+        if (r <= sum) return t.id;
+      }
+      return 'N';
+    }
+
+    function pickCardFromTier(tierId) {
+      const list = cardTemplates[tierId];
+      return list[Math.floor(Math.random() * list.length)];
+    }
+
+    /* ------------------ UI 动画、音效、展示 ------------------ */
+    function doDraw(times) {
+      // disable buttons during animation
+      const buttons = document.querySelectorAll('button');
+      buttons.forEach(b => b.disabled = true);
+
+      const displayGrid = document.getElementById('displayGrid');
+      displayGrid.innerHTML = '';
+
+      const results = [];
+      let revealIndex = 0;
+
+      function revealNext() {
+        if (revealIndex >= times) {
+          buttons.forEach(b => b.disabled = false);
+          updateStatsUI();
+          renderHistoryLog();
+          saveHistory();
+          return;
+        }
+        const slot = document.createElement('div');
+        slot.className = 'card-slot reveal';
+        displayGrid.appendChild(slot);
+
+        // perform one draw
+        let tier = rndPickTier(currentPool);
+        // handle hard pity => if tier 'SSR' but random could be UR; allow UR if rndPickTier returns UR earlier
+        if (tier === 'SSR' && Math.random() < 0.002) { tier = 'UR'; }
+
+        const card = pickCardFromTier(tier);
+        const name = card.name + ` (${tier})`;
+
+        // record
+        history.draws.unshift({ time: Date.now(), tier: tier, name: card.name });
+        history.counts[tier] = (history.counts[tier] || 0) + 1;
+        history.total = (history.total || 0) + 1;
+
+        // pity logic
+        if (tier === 'SSR' || tier === 'UR') {
+          history.pity = 0;
+          pity = 0;
+        } else {
+          history.pity = (history.pity || 0) + 1;
+          pity = history.pity;
+        }
+
+        // create visible content
+        const svg = makeCardSVG(tier, card.name);
+        slot.innerHTML = svg + `<div class='card-name'>${card.name}</div>`;
+        slot.classList.add('tier-' + tier);
+
+        // play small animation / sound
+        smallEffect(slot, tier);
+
+        // if high tier show full-screen special effect
+        if (tier === 'SSR' || tier === 'UR') {
+          bigEffect(tier, card.name);
+        }
+
+        revealIndex++;
+        setTimeout(revealNext, 140 + Math.min(200, 800 / Math.sqrt(times)));
+      }
+
+      // start reveal loop
+      revealNext();
+    }
+
+    function makeCardSVG(tier, label) {
+      // 简单 SVG 占位，可替换为真实图片元素 <img src='...'>
+      const color = tier === 'UR' ? '#ff2d95' : tier === 'SSR' ? '#ff4d4d' : tier === 'SR' ? '#ff8c00' : tier === 'R' ? '#4a90e2' : '#9aa8c8';
+      const svg = `\n  <svg width='100%' height='100%' viewBox='0 0 200 120' preserveAspectRatio='xMidYMid slice'>\n    <defs>\n      <linearGradient id='g${tier}' x1='0' x2='1'>\n        <stop offset='0' stop-color='${color}' stop-opacity='0.45'/>\n        <stop offset='1' stop-color='${color}' stop-opacity='0.12'/>\n      </linearGradient>\n    </defs>\n    <rect x='0' y='0' width='200' height='120' rx='8' fill='url(#g${tier})' />\n    <text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' font-size='16' fill='white' opacity='0.9'>${tier}</text>\n  </svg>\n`;
+      return svg;
+    }
+
+    function smallEffect(slot, tier) {
+      // 局部光效或音效（占位）
+      // 音效可以通过 new Audio('url').play() 加入真实音频文件
+      if (tier === 'SR') {
+        // 轻微闪光
+        slot.style.boxShadow = '0 8px 30px rgba(255,140,0,0.12)';
+      } else if (tier === 'SSR') {
+        slot.style.boxShadow = '0 10px 44px rgba(255,77,77,0.18)';
+      } else if (tier === 'UR') {
+        slot.style.boxShadow = '0 12px 56px rgba(255,45,149,0.22)';
+      }
+    }
+
+    function bigEffect(tier, name) {
+      const full = document.getElementById('fullAni');
+      const burst = document.getElementById('burstText');
+      burst.textContent = tier === 'UR' ? `✨ 绝版UR：${name} ✨` : `✨ 恭喜！${tier}：${name} ✨`;
+      // different color for UR
+      if (tier === 'UR') burst.style.color = 'var(--ur)';
+      else if (tier === 'SSR') burst.style.color = 'var(--accent)';
+      else burst.style.color = 'white';
+      full.style.display = 'flex';
+      // small confetti effect using DOM
+      createConfetti();
+      setTimeout(() => { full.style.display = 'none'; }, 1800);
+    }
+
+    function createConfetti() {
+      // 简单的 DOM confetti，占时短暂添加若干小圆点
+      const full = document.getElementById('fullAni');
+      for (let i = 0; i < 24; i++) {
+        const d = document.createElement('div');
+        d.style.position = 'absolute'; d.style.width = '8px'; d.style.height = '8px'; d.style.borderRadius = '50%';
+        d.style.left = (50 + (Math.random() * 80 - 40)) + '%'; d.style.top = (50 + (Math.random() * 80 - 40)) + '%';
+        d.style.background = ['#ffd700', '#ff4d4d', '#ff8c00', '#4a90e2', '#ff2d95'][Math.floor(Math.random() * 5)];
+        d.style.opacity = 0.95; d.style.zIndex = 3000; full.appendChild(d);
+        setTimeout(() => { d.style.transition = 'transform 900ms ease,opacity 900ms'; d.style.transform = 'translateY(120px) scale(0.6)'; d.style.opacity = '0'; }, 50 + Math.random() * 300);
+        setTimeout(() => { try { full.removeChild(d); } catch (e) { } }, 1200 + Math.random() * 300);
+      }
+    }
+
+    /* ------------------ 统计与记录 UI ------------------ */
+    function updateStatsUI() {
+      document.getElementById('stat_total').textContent = history.total || 0;
+      ['N', 'R', 'SR', 'SSR', 'UR'].forEach(k => {
+        document.getElementById('stat_' + k).textContent = history.counts[k] || 0;
+      });
+      document.getElementById('pityCount').textContent = history.pity || 0;
+    }
+
+    function renderHistoryLog() {
+      const log = document.getElementById('log');
+      log.innerHTML = '';
+      const max = Math.min(200, history.draws.length);
+      for (let i = 0; i < max; i++) {
+        const d = history.draws[i];
+        const time = new Date(d.time).toLocaleString();
+        const el = document.createElement('div');
+        el.style.padding = '6px 4px'; el.style.borderBottom = '1px dashed rgba(255,255,255,0.02)';
+        el.innerHTML = `<span style='font-weight:700'>[${d.tier}]</span> ${d.name} <div style='float:right;color:#9fb0d9;font-size:12px'>${time}</div>`;
+        log.appendChild(el);
+      }
+    }
+
+    /* ------------------ 导出CSV ------------------ */
+    function downloadHistory() {
+      if (!history.draws || history.draws.length === 0) { alert('无抽卡记录可导出'); return; }
+      const rows = [['time', 'tier', 'name']];
+      for (let d of history.draws) { rows.push([new Date(d.time).toISOString(), d.tier, d.name]); }
+      const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'gacha_history.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    }
+
+    /* ------------------ 卡池切换 ------------------ */
+    function switchPool(key) { currentPool = key; alert('切换到：' + pools[key].name); }
+
+    /* ------------------ 辅助：在调试/演示中可直接清空本地（按钮已在顶部） ------------------ */
+
+    // 初始化pity计数
+    pity = history.pity || 0;
+
+  </script>
+</body>
+
+</html>
